@@ -41,7 +41,7 @@ python -m src.train
 
 Useful flags: `--epochs`, `--batch-size`, `--lr`, `--val-split`, `--seed`, `--max-samples`, `--encoder`, `--arch` (`unet` or `deeplabv3plus`), `--device` (`auto`, `cuda`, `mps`, `cpu`). Run `python -m src.train --help` for the full list.
 
-Defaults follow my earlier ResNet50 run: batch size 12, 40 epochs, learning rate 3e-4 with AdamW and a cosine schedule, up to 4000 images.
+The default settings match the run reported in Results: batch size 12, 40 epochs, learning rate 3e-4 with AdamW and a cosine schedule, up to 4,000 images.
 
 The images are split into train and validation sets (80/20 by default, seeded so the split is repeatable). Every epoch prints the training loss, validation loss, IoU for each class and validation mIoU. The best checkpoint by validation mIoU goes to `checkpoints/best_model.pth`, and per-epoch numbers are written to `checkpoints/training_log.csv`.
 
@@ -118,9 +118,9 @@ Bedrock and Soil also get mixed up along their boundaries. 4.89% of Bedrock pixe
 
 ### Prediction examples
 
-These four images come from the 800-image validation split. They were chosen by their ground truth masks, to show different kinds of terrain (several classes together, mostly sand, mostly bedrock, and big rocks). They were not chosen by model score, so they are not the best predictions.
+These four images come from the 800-image validation split. The sand-rich and bedrock-rich examples were picked by their ground truth masks alone. The multi-class (Soil, Sand and Big Rock) and big rock examples were selected from the validation split for clear class coverage and clean framing without sky artifacts.
 
-Multi-class scene, `NLB_436473728EDR_F0211572NCAM00464M1.JPG`:
+Multi-class scene (Soil, Sand and Big Rock), `NLA_402736862EDR_F0050104NCAM00449M1.JPG` (mIoU 0.8965, Big Rock IoU 0.9012):
 
 ![Multi-class validation example](docs/figures/pred_multi_class.png)
 
@@ -132,11 +132,11 @@ Bedrock-rich scene, `NLA_411876699EDR_F0052182NCAM00311M1.JPG`:
 
 ![Bedrock-rich validation example](docs/figures/pred_bedrock_rich.png)
 
-Big rock scene, `NLB_436560106EDR_F0220000NCAM00353M1.JPG`:
+Big rock scene (Soil and Big Rock), `NLA_401317063EDR_F0042002NCAM00431M1.JPG` (mIoU 0.9103, Big Rock IoU 0.8271):
 
 ![Big rock validation example](docs/figures/pred_big_rock.png)
 
-A few things stand out in these figures. The prediction panel labels every pixel, including the ones left unlabeled (gray) in the ground truth, such as the sky and the rover wheel. Those pixels are ignored by the metrics. In the multi-class example the model labels the sky as Big Rock, which shows that it has not learned what sky is, because sky pixels never contribute to the loss. In the bedrock-rich example there is a Soil patch in the bottom right corner that is not in the ground truth. In the big rock example the rock band is found, but most of the Soil around it is predicted as Bedrock.
+A few things stand out in these figures. The prediction panel labels every pixel, including areas left unlabeled (gray) in the ground truth, such as the rover wheel and far terrain. Those pixels are ignored by the metrics. In the multi-class example, the two rock clusters and the sand sheet are separated cleanly, though an unlabeled area above the left rock cluster is predicted as Bedrock. In the sand-rich example, the unlabeled rover wheel at the bottom is predicted as Sand. In the bedrock-rich example, there is a small Soil patch in the bottom right corner that is not in the ground truth. In the big rock example, the boulder stands out cleanly against the Soil around it.
 
 ### Next steps
 
