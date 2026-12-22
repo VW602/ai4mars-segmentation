@@ -74,6 +74,8 @@ src/metrics.py       confusion matrix, per-class IoU and mIoU
 src/train.py         training loop with validation
 src/predict.py       inference and figures
 tests/               unit tests
+results/             training log from the run in Results
+docs/figures/        training curves, confusion matrix and prediction examples
 ```
 
 ## Notes on the labels and augmentations
@@ -84,7 +86,63 @@ The training augmentations are limited to changes that make sense for a rover ca
 
 ## Results
 
-I have not retrained the model with this version of the code yet, so there are no validation numbers here. The next step is a full training run and adding the per-class IoU and mIoU from that run, plus a few prediction figures.
+I trained a U-Net with a ResNet50 encoder (ImageNet weights) on 4,000 labeled images, split into 3,200 for training and 800 for validation (20% validation split, seed 42). The run used batch size 12, 40 epochs and a starting learning rate of 3e-4 with AdamW and a cosine schedule. It ran on Apple MPS on a MacBook Pro with an M5 Pro and took 61.2 min.
+
+```bash
+python -m src.train --epochs 40 --batch-size 12 --max-samples 4000 --device mps
+```
+
+The best checkpoint by validation mIoU was saved at epoch 37. The table below is from that checkpoint, evaluated on all 800 validation images. The per-epoch numbers are in [results/training_log.csv](results/training_log.csv).
+
+| Class | Share of labeled val pixels | IoU (epoch 37) |
+| --- | ---: | ---: |
+| Soil | 70.67% | 0.9619 |
+| Bedrock | 23.63% | 0.9072 |
+| Sand | 5.00% | 0.8349 |
+| Big Rock | 0.70% | 0.6274 |
+| **Mean IoU** | | **0.8329** |
+
+Overall pixel accuracy on the validation split is 0.9687.
+
+![Training and validation loss, and validation IoU per class and mIoU over 40 epochs](docs/figures/training_curves.png)
+
+Training loss kept going down to the end, while validation loss stopped improving around epoch 23 and stayed between about 0.31 and 0.34 after that. Validation mIoU was noisy in the first half of training, mostly because of Sand and Big Rock, and leveled off around 0.83 in the last epochs. The gap between train and validation loss suggests some overfitting, so longer training alone probably would not help much.
+
+![Row-normalized confusion matrix on the validation split](docs/figures/confusion_matrix.png)
+
+### Where the model makes mistakes
+
+Big Rock is the weakest class, with an IoU of 0.6274, and it is also the rarest: 0.70% of the labeled validation pixels. Of the pixels labeled Big Rock, 81.60% were predicted correctly, 12.06% were predicted as Bedrock (24.3k pixels) and 5.36% as Soil (10.8k pixels). The other way around, 43.8k Bedrock pixels were predicted as Big Rock, which is more than the 24.3k Big Rock pixels that went to Bedrock. So the model confuses Big Rock and Bedrock in both directions.
+
+Bedrock and Soil also get mixed up along their boundaries. 4.89% of Bedrock pixels (331.2k) were predicted as Soil, and 1.09% of Soil pixels (219.7k) were predicted as Bedrock. Sand is mostly confused with Soil: 9.41% of Sand pixels (134.8k) were predicted as Soil.
+
+### Prediction examples
+
+These four images come from the 800-image validation split. They were chosen by their ground truth masks, to show different kinds of terrain (several classes together, mostly sand, mostly bedrock, and big rocks). They were not chosen by model score, so they are not the best predictions.
+
+Multi-class scene, `NLB_436473728EDR_F0211572NCAM00464M1.JPG`:
+
+![Multi-class validation example](docs/figures/pred_multi_class.png)
+
+Sand-rich scene, `NLB_444369971EDR_F0260184NCAM00354M1.JPG`:
+
+![Sand-rich validation example](docs/figures/pred_sand_rich.png)
+
+Bedrock-rich scene, `NLA_411876699EDR_F0052182NCAM00311M1.JPG`:
+
+![Bedrock-rich validation example](docs/figures/pred_bedrock_rich.png)
+
+Big rock scene, `NLB_436560106EDR_F0220000NCAM00353M1.JPG`:
+
+![Big rock validation example](docs/figures/pred_big_rock.png)
+
+A few things stand out in these figures. The prediction panel labels every pixel, including the ones left unlabeled (gray) in the ground truth, such as the sky and the rover wheel. Those pixels are ignored by the metrics. In the multi-class example the model labels the sky as Big Rock, which shows that it has not learned what sky is, because sky pixels never contribute to the loss. In the bedrock-rich example there is a Soil patch in the bottom right corner that is not in the ground truth. In the big rock example the rock band is found, but most of the Soil around it is predicted as Bedrock.
+
+### Next steps
+
+- Train on all labeled images (about 16k) instead of 4,000.
+- Try `deeplabv3plus` and a 512x512 input size, which may help with the small Big Rock regions.
+- Evaluate the model on the expert test labels in `msl/labels/test/`, which were not used here.
 
 ## License
 
