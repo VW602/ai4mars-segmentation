@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Dataset archives and extracted data
+*.zip
+data/
+
+# Model weights and checkpoints
+checkpoints/
+*.pth
+*.pt
+
+# Prediction figures and logs
+outputs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
